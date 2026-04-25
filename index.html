@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>FinAssist AI | Receipt Bookkeeping</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: system-ui, sans-serif; background: #f0fdf4; padding: 20px; }
+        .container { max-width: 600px; margin: 0 auto; }
+        .card { background: white; border-radius: 24px; padding: 24px; margin-bottom: 20px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); }
+        h1 { color: #1e3a5f; font-size: 1.8rem; margin-bottom: 8px; }
+        .upload-area { border: 2px dashed #cbd5e1; border-radius: 20px; padding: 40px; text-align: center; cursor: pointer; background: #f8fafc; margin: 20px 0; }
+        .upload-area:hover { border-color: #2e7d32; background: #f0fdf4; }
+        .file-input { display: none; }
+        button { background: #2e7d32; color: white; border: none; padding: 14px; border-radius: 40px; font-size: 1rem; font-weight: 600; cursor: pointer; width: 100%; }
+        .clear-btn { background: #e2e8f0; color: #475569; margin-top: 10px; width: auto; padding: 8px 16px; }
+        .status { padding: 12px; border-radius: 16px; margin: 16px 0; }
+        .status-success { background: #d1fae5; color: #065f46; }
+        .status-error { background: #fee2e2; color: #991b1b; }
+        .status-processing { background: #fef3c7; color: #d97706; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid #e2e8f0; }
+        th { background: #f1f5f9; }
+        .badge { background: #fef3c7; color: #d97706; padding: 4px 10px; border-radius: 20px; font-size: 0.75rem; }
+        .empty-state { text-align: center; padding: 40px; color: #94a3b8; }
+        .flex-between { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+        .footer { text-align: center; padding: 20px; color: #94a3b8; font-size: 0.7rem; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="card">
+            <h1>📊 FinAssist AI</h1>
+            <p>Upload a receipt. We'll help you organize it.</p>
+        </div>
+
+        <div class="card">
+            <div class="upload-area" onclick="document.getElementById('fileInput').click()">
+                📎 Tap to upload a receipt<br><small>JPG, PNG, PDF</small>
+            </div>
+            <input type="file" id="fileInput" accept="image/jpeg,image/png,image/jpg,application/pdf" style="display:none" onchange="processFile(this)">
+            <div id="status"></div>
+        </div>
+
+        <div class="card">
+            <div class="flex-between">
+                <h3>📋 Receipts</h3>
+                <button class="clear-btn" onclick="clearAll()">Clear</button>
+            </div>
+            <div id="receiptsList">
+                <div class="empty-state">No receipts yet</div>
+            </div>
+        </div>
+
+        <div class="footer">
+            <p>Manual entry mode. You type the details from each receipt.</p>
+            <p>AI automation coming soon!</p>
+        </div>
+    </div>
+
+    <script>
+        // Simple manual receipt entry - WORKS IMMEDIATELY
+        let receipts = [];
+        
+        function loadReceipts() {
+            const saved = localStorage.getItem('finassist_manual');
+            if (saved) {
+                receipts = JSON.parse(saved);
+                displayReceipts();
+            }
+        }
+        
+        function saveReceipts() {
+            localStorage.setItem('finassist_manual', JSON.stringify(receipts));
+        }
+        
+        function clearAll() {
+            if (confirm('Delete all receipts?')) {
+                receipts = [];
+                saveReceipts();
+                displayReceipts();
+                showStatus('All receipts cleared', 'success');
+            }
+        }
+        
+        function displayReceipts() {
+            const container = document.getElementById('receiptsList');
+            if (!receipts.length) {
+                container.innerHTML = '<div class="empty-state">No receipts yet</div>';
+                return;
+            }
+            let html = '<table><thead><tr><th>Date</th><th>Merchant</th><th>Amount</th><th>VAT</th><th>Category</th></tr></thead><tbody>';
+            receipts.forEach(r => {
+                html += `<tr>
+                    <td>${r.date || '?'}</td>
+                    <td>${r.merchant || '?'}</td>
+                    <td>R${(r.amount || 0).toFixed(2)}</td>
+                    <td>R${(r.vat || 0).toFixed(2)}</td>
+                    <td><span class="badge">${r.category || '?'}</span></td>
+                </tr>`;
+            });
+            html += '</tbody></table>';
+            container.innerHTML = html;
+        }
+        
+        function showStatus(msg, type) {
+            const div = document.getElementById('status');
+            let cls = '';
+            if (type === 'success') cls = 'status-success';
+            else if (type === 'error') cls = 'status-error';
+            else cls = 'status-processing';
+            div.innerHTML = `<div class="status ${cls}">${msg}</div>`;
+            setTimeout(() => div.innerHTML = '', 4000);
+        }
+        
+        function processFile(input) {
+            const file = input.files[0];
+            if (!file) return;
+            
+            // Ask user to enter receipt details manually
+            const date = prompt('Enter receipt date (YYYY-MM-DD):', new Date().toISOString().split('T')[0]);
+            if (!date) {
+                input.value = '';
+                return;
+            }
+            
+            const merchant = prompt('Enter merchant/store name:', file.name.replace(/\.[^/.]+$/, ''));
+            if (!merchant) {
+                input.value = '';
+                return;
+            }
+            
+            const amount = parseFloat(prompt('Enter total amount in Rands:', '0'));
+            if (isNaN(amount)) {
+                input.value = '';
+                return;
+            }
+            
+            const vat = parseFloat(prompt('Enter VAT amount (15% = ' + (amount * 15 / 115).toFixed(2) + '):', (amount * 15 / 115).toFixed(2)));
+            
+            const category = prompt('Enter category (Office, Software, Travel, Meals, Fuel, Marketing, Equipment, Other):', 'Other');
+            
+            const newReceipt = {
+                id: Date.now(),
+                date: date,
+                merchant: merchant,
+                amount: amount,
+                vat: isNaN(vat) ? 0 : vat,
+                category: category || 'Other',
+                timestamp: new Date().toISOString()
+            };
+            
+            receipts.unshift(newReceipt);
+            saveReceipts();
+            displayReceipts();
+            showStatus(`✅ Added: ${merchant} - R${amount.toFixed(2)}`, 'success');
+            
+            input.value = '';
+        }
+        
+        loadReceipts();
+    </script>
+</body>
+</html>
